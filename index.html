@@ -37,12 +37,24 @@ input[type=number]{width:76px}
 .v.bad{color:var(--bad)}
 #issues{background:#fff;border:1px solid var(--bad);color:var(--bad);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13.5px;line-height:1.5}
 .hint{font-size:12.5px;color:var(--gray);line-height:1.55}
+#sheet{display:none}
+@media print{
+  @page{size:landscape;margin:.4in}
+  body{background:#fff}
+  .wrap{display:none}
+  #sheet{display:block;color:#000}
+  #sheet h2{font-size:18pt;margin:0}
+  #sheet .meta{font-size:10pt;margin:2pt 0 4pt;color:#333}
+  #sheet svg{display:block;width:100%;height:6in}
+  #sheet svg text{font-family:inherit}
+  #sheet .counts{font-size:11pt;margin-top:4pt;line-height:1.45}
+}
 @media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 5: Overlook, Blue Ridge Lounge, and both combined</span></h1>
+<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 6: Overlook, Blue Ridge Lounge, and both combined</span></h1>
 
 <div class="row">
   <span class="s">Room / layout:</span>
@@ -50,6 +62,7 @@ input[type=number]{width:76px}
   <input id="name" aria-label="Layout name" placeholder="Layout name">
   <button id="dup">Duplicate</button>
   <button id="del">Delete</button>
+  <button id="print">Print</button>
 </div>
 <div class="row">
   <span class="s">Start a new layout:</span>
@@ -97,6 +110,8 @@ input[type=number]{width:76px}
 
 <p class="hint">Tap an item to select it, drag to move it, and drag empty space to pan. The dashed outline around each table is the space its chairs need. A table turns red when that space crosses a wall, a pillar, a fixed feature or another table, or when the table itself leaves the carpet or sits in a keep-clear area. Chairs may overhang the carpet edge; tables may not. Layouts save in this browser on this device only.</p>
 </div>
+
+<div id="sheet"></div>
 
 <script>
 //GEOM-START
@@ -257,7 +272,7 @@ if(!S){const r=mk('ov','Overlook');S={rooms:[r],cur:r.id}}
 if(!S.rooms.some(r=>r.kind==='brl'))S.rooms.push(mk('brl','Blue Ridge Lounge'));
 if(!S.rooms.some(r=>r.kind==='both'))S.rooms.push(mk('both','Overlook + Lounge'));
 if(!S.rooms.find(r=>r.id===S.cur))S.cur=S.rooms[0].id;
-let selId=null,vb=[0,0,10,10],drag=null,pinch=null,delArmed=0;
+let printMode=false,selId=null,vb=[0,0,10,10],drag=null,pinch=null,delArmed=0;
 const ptrs=new Map();
 const cur=()=>S.rooms.find(r=>r.id===S.cur);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -306,12 +321,13 @@ function render(){
   }
   for(const p of g.pillars)el('rect',{x:p[0]-p[2]/2,y:p[1]-p[2]/2,width:p[2],height:p[2],fill:'#2b2b28'},svg);
   for(const it of room.items){
-    const d=DEF[it.t],isBad=bad.has(it.id),sel=it.id===selId;
+    const d=DEF[it.t],isBad=!printMode&&bad.has(it.id),sel=it.id===selId;
     const G=el('g',{transform:'translate('+it.x+' '+it.y+') rotate('+it.rot+')','data-id':it.id,style:'cursor:grab'},svg);
     const edge=sel?'#4D5E66':(isBad?'#A3372D':'#666841'),sw=sel?.4:.2;
     if(d.seats){
       const fa={fill:isBad?'rgba(163,55,45,.13)':'rgba(102,104,65,.07)',stroke:isBad?'#A3372D':'#9a9c7c','stroke-width':.12,'stroke-dasharray':'.6 .45'};
-      if(d.shape==='c')el('circle',Object.assign({r:d.w/2+pad},fa),G);
+      if(printMode){}
+      else if(d.shape==='c')el('circle',Object.assign({r:d.w/2+pad},fa),G);
       else el('rect',Object.assign({x:-d.w/2-pad,y:-d.h/2-pad,width:d.w+2*pad,height:d.h+2*pad,rx:.4},fa),G);
       for(const c of chairs(d))el('circle',{cx:c[0],cy:c[1],r:.65,fill:'#fff',stroke:isBad?'#A3372D':'#8d8f6e','stroke-width':.1},G);
       const ba={fill:isBad?'#ecc9c4':'#D9DBC6',stroke:edge,'stroke-width':sw};
@@ -389,6 +405,27 @@ $('rh').onchange=e=>{cur().h=clamp(+e.target.value||30,8,300);fit();sync();rende
 $('clear').onchange=e=>{cur().clear=clamp(+e.target.value||36,18,60);sync();render();save()};
 $('zin').onclick=()=>zoom(.75);$('zout').onclick=()=>zoom(1.33);$('zfit').onclick=()=>{fit();render()};
 $('rl').onclick=()=>rotate(-15);$('rr').onclick=()=>rotate(15);$('r90').onclick=()=>rotate(90);
+function doPrint(){
+  const room=cur(),g=geo(room),keepVb=vb.slice(),keepSel=selId;
+  printMode=true;selId=null;fit([-5,-4,g.w+10,g.h+11]);render();
+  const copy=svg.cloneNode(true);copy.removeAttribute('id');
+  printMode=false;selId=keepSel;vb=keepVb;render();
+  const sheet=$('sheet'),add=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text;sheet.appendChild(e);return e};
+  sheet.textContent='';
+  add('h2','',room.name);
+  add('div','meta','Printed '+new Date().toLocaleDateString()+' \u00b7 Chair clearance '+room.clear+' in');
+  sheet.appendChild(copy);
+  const tally=f=>{const m=new Map();room.items.filter(f).forEach(i=>m.set(DEF[i.t].name,(m.get(DEF[i.t].name)||0)+1));return [...m].map(([n,c])=>c+' \u00d7 '+n).join(', ')};
+  const tables=room.items.filter(i=>DEF[i.t].seats),seats=tables.reduce((s,i)=>s+DEF[i.t].seats,0);
+  const box=add('div','counts','');
+  const line=t=>{const d=document.createElement('div');d.textContent=t;box.appendChild(d)};
+  line('Tables: '+tables.length+' \u00b7 Seats: '+seats);
+  if(tables.length)line(tally(i=>DEF[i.t].seats));
+  const other=tally(i=>!DEF[i.t].seats);if(other)line('Also: '+other);
+  window.print();
+}
+$('print').onclick=doPrint;
+if(window.self!==window.top)$('print').hidden=true;
 $('copy').onclick=copySel;$('rm').onclick=removeSel;
 document.addEventListener('keydown',e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!selected())return;
