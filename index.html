@@ -42,7 +42,7 @@ input[type=number]{width:76px}
 </head>
 <body>
 <div class="wrap">
-<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 4: Overlook, Blue Ridge Lounge, and both combined</span></h1>
+<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 5: Overlook, Blue Ridge Lounge, and both combined</span></h1>
 
 <div class="row">
   <span class="s">Room / layout:</span>
@@ -149,6 +149,7 @@ const DEF={
   b8:{name:"8' banquet",shape:'r',w:8,h:2.5,seats:8},
   s36:{name:'36" square',shape:'r',w:3,h:3,seats:4},
   s2:{name:'Two 4-tops joined',shape:'r',w:6,h:3,seats:6},
+  s3:{name:'Three 4-tops joined',shape:'r',w:9,h:3,seats:8,ends:1},
   ct:{name:'Cocktail',shape:'c',w:2.5,h:2.5,seats:4},
   bar:{name:'Bar / buffet',shape:'r',w:8,h:2.5,seats:0},
   stage:{name:'Stage 12x8',shape:'r',w:12,h:8,seats:0},
@@ -270,7 +271,7 @@ function chairs(d){
   const o=[],g=0.85;
   if(d.shape==='c'){const r=d.w/2+g;for(let i=0;i<d.seats;i++){const a=2*Math.PI*i/d.seats;o.push([r*Math.cos(a),r*Math.sin(a)])}}
   else if(d.w===d.h){o.push([0,-d.h/2-g],[0,d.h/2+g],[-d.w/2-g,0],[d.w/2+g,0])}
-  else{const n=d.seats/2;for(let i=0;i<n;i++){const x=-d.w/2+(i+.5)*d.w/n;o.push([x,-d.h/2-g],[x,d.h/2+g])}}
+  else{const n=(d.seats-(d.ends?2:0))/2;for(let i=0;i<n;i++){const x=-d.w/2+(i+.5)*d.w/n;o.push([x,-d.h/2-g],[x,d.h/2+g])}if(d.ends)o.push([-d.w/2-g,0],[d.w/2+g,0])}
   return o;
 }
 function render(){
@@ -367,7 +368,7 @@ function rotate(a){const s=selected();if(!s)return;s.rot=((s.rot+a)%360+360)%360
 function removeSel(){const r=cur();r.items=r.items.filter(i=>i.id!==selId);selId=null;save();render()}
 function copySel(){const s=selected();if(!s)return;const r=cur(),g=geo(r),it={id:r.n++,t:s.t,x:clamp(s.x+2,0,g.w),y:clamp(s.y+2,0,g.h),rot:s.rot};r.items.push(it);selId=it.id;save();render()}
 
-[['r60','r72','b6','b8','s36','s2','ct'],['bar','stage','dance','dj','pil']].forEach((list,n)=>{
+[['r60','r72','b6','b8','s36','s2','s3','ct'],['bar','stage','dance','dj','pil']].forEach((list,n)=>{
   const host=$(n?'obsBtns':'tblBtns');
   list.forEach(t=>{const b=document.createElement('button');b.textContent=DEF[t].name+(DEF[t].seats?' ('+DEF[t].seats+')':'');b.onclick=()=>add(t);host.appendChild(b)});
 });
