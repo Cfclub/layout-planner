@@ -54,7 +54,7 @@ input[type=number]{width:76px}
 </head>
 <body>
 <div class="wrap">
-<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 7: Overlook, Blue Ridge Lounge, Cherokee Room</span></h1>
+<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 8: Overlook, Blue Ridge Lounge, Cherokee Room</span></h1>
 
 <div class="row">
   <span class="s">Room / layout:</span>
@@ -251,6 +251,7 @@ function edges(g){
   for(const z of g.zones)z.poly.forEach((p,i)=>{(z.carpet.includes(i)?carpet:walls).push([p,z.poly[(i+1)%z.poly.length]])});
   return {walls,carpet};
 }
+function frontZone(o){const a=o.it.rot*Math.PI/180,k=o.d.h/2+o.d.keep/2;return shapePoly('r',o.d.w,o.d.keep,o.it.x+k*Math.sin(a),o.it.y-k*Math.cos(a),o.it.rot,0)}
 function evaluate(room){
   const g=geo(room),e=edges(g),all=e.walls.concat(e.carpet),pad=room.clear/12,bad=new Map();
   const flag=(id,why)=>{if(!bad.has(id))bad.set(id,new Set());bad.get(id).add(why)};
@@ -277,7 +278,7 @@ function evaluate(room){
     }else if(a.d.seats||b.d.seats){
       const t=a.d.seats?a:b,o=a.d.seats?b:a;
       if(sat(t.foot,o.body))flag(t.it.id,'is too close to the '+o.d.name.toLowerCase());
-      else if(o.d.keep&&sat(t.body,shapePoly('r',o.d.w,o.d.h,o.it.x,o.it.y,o.it.rot,o.d.keep)))flag(t.it.id,'is in the keep-clear area at the '+o.d.name.toLowerCase());
+      else if(o.d.keep&&sat(t.body,frontZone(o)))flag(t.it.id,'is in the keep-clear area at the '+o.d.name.toLowerCase());
     }
   }
   return bad;
@@ -360,7 +361,7 @@ function render(){
     }else{
       const dark=it.t==='pil';
       el('rect',{x:-d.w/2,y:-d.h/2,width:d.w,height:d.h,rx:dark?0:.2,fill:dark?'#2b2b28':(it.t==='dance'?'#efe6cf':'#cfd6d9'),stroke:edge,'stroke-width':sw},G);
-      if(d.keep&&!printMode)el('rect',{x:-d.w/2-d.keep,y:-d.h/2-d.keep,width:d.w+2*d.keep,height:d.h+2*d.keep,fill:'none',stroke:'#4D5E66','stroke-width':.15,'stroke-dasharray':'.9 .6','pointer-events':'none'},G);
+      if(d.keep&&!printMode)el('rect',{x:-d.w/2,y:-d.h/2-d.keep,width:d.w,height:d.keep,fill:'rgba(77,94,102,.07)',stroke:'#4D5E66','stroke-width':.15,'stroke-dasharray':'.9 .6','pointer-events':'none'},G);
       if(!dark)el('text',{x:0,y:0,'text-anchor':'middle','dominant-baseline':'central','font-size':Math.min(1.2,d.h*.45),fill:isBad?'#A3372D':'#3a474d'},G).textContent=d.name.replace(/ \d+x\d+$/,'');
     }
   }
