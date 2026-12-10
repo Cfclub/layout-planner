@@ -54,7 +54,7 @@ input[type=number]{width:76px}
 </head>
 <body>
 <div class="wrap">
-<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 6: Overlook, Blue Ridge Lounge, and both combined</span></h1>
+<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 7: Overlook, Blue Ridge Lounge, Cherokee Room</span></h1>
 
 <div class="row">
   <span class="s">Room / layout:</span>
@@ -69,6 +69,7 @@ input[type=number]{width:76px}
   <button id="newOv">Overlook</button>
   <button id="newBrl">Blue Ridge Lounge</button>
   <button id="newBoth">Overlook + Lounge</button>
+  <button id="newChk">Cherokee Room</button>
   <button id="newRect">Rectangular room</button>
 </div>
 <div class="row">
@@ -170,6 +171,7 @@ const DEF={
   stage:{name:'Stage 12x8',shape:'r',w:12,h:8,seats:0},
   dance:{name:'Dance floor 12x12',shape:'r',w:12,h:12,seats:0},
   dj:{name:'DJ / AV',shape:'r',w:6,h:3,seats:0},
+  pbar:{name:'Portable bar',shape:'r',w:13,h:9,seats:0,keep:5},
   pil:{name:'Pillar',shape:'r',w:PW,h:PW,seats:0}
 };
 const OV={w:105.83,h:43,home:[12,12],
@@ -199,6 +201,24 @@ const BRL={w:71.29,h:30,home:[58,22],pw:13.5/12,
   dims:[['30 ft',-1,15,'end'],['71 ft 4 in',58,-1,'middle'],['Door, 6 ft',27,31.8,'middle'],['14 ft',24,14.6,'middle'],['Keep clear',24,17.2,'middle']],
   views:[]
 };
+const CHK={w:48,h:58,home:[24,24],
+  poly:[[0,58],[48,58],[48,0],[0,0]],carpet:[],pillars:[],fixed:[],
+  doors:[[[0,16],[0,19]],[[0,25],[0,28]],[[0,45],[0,48]],[[48,20],[48,30]],[[48,1],[48,4]],[[1,0],[4,0]],[[34,0],[42,0]],[[1,58],[7,58]],[[44,58],[47,58]]],
+  clear:[
+    {name:'door',poly:[[0,16],[4,16],[4,19],[0,19]]},
+    {name:'door',poly:[[0,25],[4,25],[4,28],[0,28]]},
+    {name:'door',poly:[[0,45],[4,45],[4,48],[0,48]]},
+    {name:'door',poly:[[44,20],[48,20],[48,30],[44,30]]},
+    {name:'door',poly:[[44,1],[48,1],[48,4],[44,4]]},
+    {name:'door',poly:[[1,0],[4,0],[4,4],[1,4]]},
+    {name:'garage door',poly:[[34,0],[42,0],[42,4],[34,4]]},
+    {name:'door',poly:[[1,54],[7,54],[7,58],[1,58]]},
+    {name:'door',poly:[[44,54],[47,54],[47,58],[44,58]]}
+  ],
+  labels:[],
+  dims:[['48 ft',20,-1,'middle'],['58 ft',-1,36,'end'],['Garage door',38,-1,'middle'],['Back of room',24,60,'middle']],
+  views:[]
+};
 function norm(g){return Object.assign({},g,{zones:[{poly:g.poly,carpet:g.carpet}],pillars:g.pillars.map(p=>[p[0],p[1],g.pw||PW]),doors:g.door?[g.door]:(g.doors||[])})}
 function xf(g,f,keepDims){return {
   zones:g.zones.map(z=>({poly:z.poly.map(f),carpet:z.carpet})),
@@ -209,7 +229,7 @@ function xf(g,f,keepDims){return {
   labels:g.labels.map(l=>{const q=f([l[1],l[2]]);return [l[0],q[0],q[1]]}),
   dims:keepDims?g.dims.map(l=>{const q=f([l[1],l[2]]);return [l[0],q[0],q[1],l[3]]}):[]}}
 OV.doors=[[[0,43],[0,49]]];
-const NOV=norm(OV),NBRL=norm(BRL),GAP=12;
+const NOV=norm(OV),NBRL=norm(BRL),NCHK=norm(CHK),GAP=12;
 const BOTH=(()=>{
   const A=xf(NBRL,p=>[p[1],BRL.w-p[0]],false),B=xf(NOV,p=>[p[0]+BRL.h+GAP,p[1]],true),ox=BRL.h+GAP;
   return {w:ox+OV.w,h:BRL.w,home:[ox+12,12],
@@ -222,6 +242,7 @@ function geo(room){
   if(room.kind==='ov')return NOV;
   if(room.kind==='brl')return NBRL;
   if(room.kind==='both')return BOTH;
+  if(room.kind==='chk')return NCHK;
   const w=room.w,h=room.h;
   return norm({w,h,home:[w/2,h/2],poly:[[0,h],[w,h],[w,0],[0,0]],carpet:[],pillars:[],labels:[],dims:[],views:[]});
 }
@@ -256,6 +277,7 @@ function evaluate(room){
     }else if(a.d.seats||b.d.seats){
       const t=a.d.seats?a:b,o=a.d.seats?b:a;
       if(sat(t.foot,o.body))flag(t.it.id,'is too close to the '+o.d.name.toLowerCase());
+      else if(o.d.keep&&sat(t.body,shapePoly('r',o.d.w,o.d.h,o.it.x,o.it.y,o.it.rot,o.d.keep)))flag(t.it.id,'is in the keep-clear area at the '+o.d.name.toLowerCase());
     }
   }
   return bad;
@@ -265,12 +287,13 @@ function evaluate(room){
 const KEY='event_layout_planner_v2',NS='http://www.w3.org/2000/svg';
 const $=id=>document.getElementById(id),svg=$('floor');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function mk(kind,name,w,h){return {id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,kind,w:w||40,h:h||30,clear:36,items:[],n:1}}
+function mk(kind,name,w,h){return {id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,kind,w:w||40,h:h||30,clear:36,items:kind==='chk'?[{id:1,t:'pbar',x:36.5,y:53.5,rot:0}]:[],n:kind==='chk'?2:1}}
 let S=null;
 try{const raw=localStorage.getItem(KEY);if(raw){const p=JSON.parse(raw);if(p&&Array.isArray(p.rooms)&&p.rooms.length)S=p}}catch(e){}
 if(!S){const r=mk('ov','Overlook');S={rooms:[r],cur:r.id}}
 if(!S.rooms.some(r=>r.kind==='brl'))S.rooms.push(mk('brl','Blue Ridge Lounge'));
 if(!S.rooms.some(r=>r.kind==='both'))S.rooms.push(mk('both','Overlook + Lounge'));
+if(!S.rooms.some(r=>r.kind==='chk'))S.rooms.push(mk('chk','Cherokee Room'));
 if(!S.rooms.find(r=>r.id===S.cur))S.cur=S.rooms[0].id;
 let printMode=false,selId=null,vb=[0,0,10,10],drag=null,pinch=null,delArmed=0;
 const ptrs=new Map();
@@ -337,6 +360,7 @@ function render(){
     }else{
       const dark=it.t==='pil';
       el('rect',{x:-d.w/2,y:-d.h/2,width:d.w,height:d.h,rx:dark?0:.2,fill:dark?'#2b2b28':(it.t==='dance'?'#efe6cf':'#cfd6d9'),stroke:edge,'stroke-width':sw},G);
+      if(d.keep&&!printMode)el('rect',{x:-d.w/2-d.keep,y:-d.h/2-d.keep,width:d.w+2*d.keep,height:d.h+2*d.keep,fill:'none',stroke:'#4D5E66','stroke-width':.15,'stroke-dasharray':'.9 .6','pointer-events':'none'},G);
       if(!dark)el('text',{x:0,y:0,'text-anchor':'middle','dominant-baseline':'central','font-size':Math.min(1.2,d.h*.45),fill:isBad?'#A3372D':'#3a474d'},G).textContent=d.name.replace(/ \d+x\d+$/,'');
     }
   }
@@ -384,7 +408,7 @@ function rotate(a){const s=selected();if(!s)return;s.rot=((s.rot+a)%360+360)%360
 function removeSel(){const r=cur();r.items=r.items.filter(i=>i.id!==selId);selId=null;save();render()}
 function copySel(){const s=selected();if(!s)return;const r=cur(),g=geo(r),it={id:r.n++,t:s.t,x:clamp(s.x+2,0,g.w),y:clamp(s.y+2,0,g.h),rot:s.rot};r.items.push(it);selId=it.id;save();render()}
 
-[['r60','r72','b6','b8','s36','s2','s3','ct'],['bar','stage','dance','dj','pil']].forEach((list,n)=>{
+[['r60','r72','b6','b8','s36','s2','s3','ct'],['bar','pbar','stage','dance','dj','pil']].forEach((list,n)=>{
   const host=$(n?'obsBtns':'tblBtns');
   list.forEach(t=>{const b=document.createElement('button');b.textContent=DEF[t].name+(DEF[t].seats?' ('+DEF[t].seats+')':'');b.onclick=()=>add(t);host.appendChild(b)});
 });
@@ -392,6 +416,7 @@ $('room').onchange=e=>open(e.target.value);
 $('name').onchange=e=>{const v=e.target.value.trim();if(v){cur().name=v;save()}sync()};
 $('dup').onclick=()=>{const c=JSON.parse(JSON.stringify(cur()));c.id=mk().id;c.name=c.name+' copy';S.rooms.push(c);open(c.id)};
 $('newOv').onclick=()=>{const r=mk('ov','Overlook '+(S.rooms.length+1));S.rooms.push(r);open(r.id)};
+$('newChk').onclick=()=>{const r=mk('chk','Cherokee Room '+(S.rooms.length+1));S.rooms.push(r);open(r.id)};
 $('newBoth').onclick=()=>{const r=mk('both','Overlook + Lounge '+(S.rooms.length+1));S.rooms.push(r);open(r.id)};
 $('newBrl').onclick=()=>{const r=mk('brl','Blue Ridge Lounge '+(S.rooms.length+1));S.rooms.push(r);open(r.id)};
 $('newRect').onclick=()=>{const r=mk('rect','Room '+(S.rooms.length+1),40,30);S.rooms.push(r);open(r.id)};
