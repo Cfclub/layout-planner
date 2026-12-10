@@ -54,7 +54,7 @@ input[type=number]{width:76px}
 </head>
 <body>
 <div class="wrap">
-<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 8: Overlook, Blue Ridge Lounge, Cherokee Room</span></h1>
+<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 9: Overlook, Blue Ridge Lounge, Cherokee Room</span></h1>
 
 <div class="row">
   <span class="s">Room / layout:</span>
@@ -163,6 +163,7 @@ const DEF={
   r72:{name:'72" round',shape:'c',w:6,h:6,seats:10},
   b6:{name:"6' banquet",shape:'r',w:6,h:2.5,seats:6},
   b8:{name:"8' banquet",shape:'r',w:8,h:2.5,seats:8},
+  t2:{name:'2-top 24x30',shape:'r',w:2,h:2.5,seats:2},
   s36:{name:'36" square',shape:'r',w:3,h:3,seats:4},
   s2:{name:'Two 4-tops joined',shape:'r',w:6,h:3,seats:6,ends:1},
   s3:{name:'Three 4-tops joined',shape:'r',w:9,h:3,seats:8,ends:1},
@@ -172,6 +173,7 @@ const DEF={
   dance:{name:'Dance floor 12x12',shape:'r',w:12,h:12,seats:0},
   dj:{name:'DJ / AV',shape:'r',w:6,h:3,seats:0},
   pbar:{name:'Portable bar',shape:'r',w:13,h:9,seats:0,keep:5},
+  pod:{name:'Podium',shape:'r',w:2,h:2,seats:0},
   pil:{name:'Pillar',shape:'r',w:PW,h:PW,seats:0}
 };
 const OV={w:105.83,h:43,home:[12,12],
@@ -362,7 +364,7 @@ function render(){
       const dark=it.t==='pil';
       el('rect',{x:-d.w/2,y:-d.h/2,width:d.w,height:d.h,rx:dark?0:.2,fill:dark?'#2b2b28':(it.t==='dance'?'#efe6cf':'#cfd6d9'),stroke:edge,'stroke-width':sw},G);
       if(d.keep&&!printMode)el('rect',{x:-d.w/2,y:-d.h/2-d.keep,width:d.w,height:d.keep,fill:'rgba(77,94,102,.07)',stroke:'#4D5E66','stroke-width':.15,'stroke-dasharray':'.9 .6','pointer-events':'none'},G);
-      if(!dark)el('text',{x:0,y:0,'text-anchor':'middle','dominant-baseline':'central','font-size':Math.min(1.2,d.h*.45),fill:isBad?'#A3372D':'#3a474d'},G).textContent=d.name.replace(/ \d+x\d+$/,'');
+      if(!dark)el('text',{x:0,y:0,'text-anchor':'middle','dominant-baseline':'central','font-size':Math.min(1.2,d.h*.45,d.w/(d.name.replace(/ \d+x\d+$/,'').length*.58)),fill:isBad?'#A3372D':'#3a474d'},G).textContent=d.name.replace(/ \d+x\d+$/,'');
     }
   }
   const tables=room.items.filter(i=>DEF[i.t].seats);
@@ -409,7 +411,7 @@ function rotate(a){const s=selected();if(!s)return;s.rot=((s.rot+a)%360+360)%360
 function removeSel(){const r=cur();r.items=r.items.filter(i=>i.id!==selId);selId=null;save();render()}
 function copySel(){const s=selected();if(!s)return;const r=cur(),g=geo(r),it={id:r.n++,t:s.t,x:clamp(s.x+2,0,g.w),y:clamp(s.y+2,0,g.h),rot:s.rot};r.items.push(it);selId=it.id;save();render()}
 
-[['r60','r72','b6','b8','s36','s2','s3','ct'],['bar','pbar','stage','dance','dj','pil']].forEach((list,n)=>{
+[['r60','r72','b6','b8','t2','s36','s2','s3','ct'],['bar','pbar','stage','dance','dj','pod','pil']].forEach((list,n)=>{
   const host=$(n?'obsBtns':'tblBtns');
   list.forEach(t=>{const b=document.createElement('button');b.textContent=DEF[t].name+(DEF[t].seats?' ('+DEF[t].seats+')':'');b.onclick=()=>add(t);host.appendChild(b)});
 });
