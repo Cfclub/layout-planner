@@ -54,7 +54,7 @@ input[type=number]{width:76px}
 </head>
 <body>
 <div class="wrap">
-<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 9: Overlook, Blue Ridge Lounge, Cherokee Room</span></h1>
+<h1>Event layout planner <span class="s" style="font-weight:400">&nbsp;Version 10: Overlook, Blue Ridge Lounge, Cherokee Room</span></h1>
 
 <div class="row">
   <span class="s">Room / layout:</span>
@@ -97,6 +97,7 @@ input[type=number]{width:76px}
   <button id="rl" aria-label="Rotate left 15 degrees">&#8634; 15&deg;</button>
   <button id="rr" aria-label="Rotate right 15 degrees">&#8635; 15&deg;</button>
   <button id="r90">Turn 90&deg;</button>
+  <button id="flip">Flip</button>
   <button id="copy">Copy</button>
   <button id="rm">Remove</button>
 </div>
@@ -116,6 +117,7 @@ input[type=number]{width:76px}
 
 <script>
 //GEOM-START
+function D(it){return it.flip&&FLIP[it.t]||DEF[it.t]}
 function segX(a,b,c,d){
   const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
   const o1=o(a,b,c),o2=o(a,b,d),o3=o(c,d,a),o4=o(c,d,b);
@@ -164,7 +166,7 @@ const DEF={
   b6:{name:"6' banquet",shape:'r',w:6,h:2.5,seats:6},
   b8:{name:"8' banquet",shape:'r',w:8,h:2.5,seats:8},
   t2:{name:'2-top 24x30',shape:'r',w:2,h:2.5,seats:2},
-  s36:{name:'36" square',shape:'r',w:3,h:3,seats:4},
+  s36:{name:'Flipper table, square',btn:'Flipper table',shape:'r',w:3,h:3,seats:4},
   s2:{name:'Two 4-tops joined',shape:'r',w:6,h:3,seats:6,ends:1},
   s3:{name:'Three 4-tops joined',shape:'r',w:9,h:3,seats:8,ends:1},
   ct:{name:'Cocktail',shape:'c',w:2.5,h:2.5,seats:4},
@@ -176,6 +178,7 @@ const DEF={
   pod:{name:'Podium',shape:'r',w:2,h:2,seats:0},
   pil:{name:'Pillar',shape:'r',w:PW,h:PW,seats:0}
 };
+const FLIP={s36:{name:'Flipper table, round',shape:'c',w:4.5,h:4.5,seats:6,big:1,extra:1}};
 const OV={w:105.83,h:43,home:[12,12],
   poly:[[0,43],[11,43],[21.06,34],[105.83,34],[105.83,18.33],[98.83,10.5],[76.83,10.5],[69.83,18.33],[69.83,24.5],[31,24.5],[31,0],[0,0]],
   carpet:[0,1,2],
@@ -260,9 +263,9 @@ function evaluate(room){
   const fixed=g.fixed||[],keep=g.clear||[];
   const pill=g.pillars.map(p=>shapePoly('r',p[2],p[2],p[0],p[1],0,0));
   const zoneE=g.zones.map(z=>z.poly.map((p,i)=>[p,z.poly[(i+1)%z.poly.length]]));
-  const info=room.items.map(it=>{const d=DEF[it.t];return {it,d,
+  const info=room.items.map(it=>{const d=D(it);return {it,d,
     body:shapePoly(d.shape,d.w,d.h,it.x,it.y,it.rot,0),
-    foot:shapePoly(d.shape,d.w,d.h,it.x,it.y,it.rot,d.seats?pad:0)}});
+    foot:shapePoly(d.shape,d.w,d.h,it.x,it.y,it.rot,d.seats?pad+(d.extra||0):0)}});
   for(const a of info){
     if(a.d.seats){
       const inside=g.zones.some((z,i)=>a.body.every(p=>inPoly(p,z.poly))&&!crosses(a.body,zoneE[i]));
@@ -309,7 +312,7 @@ function zoom(s){
   vb=[cx-nw/2,cy-vb[3]*k/2,nw,vb[3]*k];svg.setAttribute('viewBox',vb.join(' '));
 }
 function chairs(d){
-  const o=[],g=0.85;
+  const o=[],g=d.big?1.1:0.85;
   if(d.shape==='c'){const r=d.w/2+g;for(let i=0;i<d.seats;i++){const a=2*Math.PI*i/d.seats;o.push([r*Math.cos(a),r*Math.sin(a)])}}
   else if(d.w===d.h){o.push([0,-d.h/2-g],[0,d.h/2+g],[-d.w/2-g,0],[d.w/2+g,0])}
   else{const n=(d.seats-(d.ends?2:0))/2;for(let i=0;i<n;i++){const x=-d.w/2+(i+.5)*d.w/n;o.push([x,-d.h/2-g],[x,d.h/2+g])}if(d.ends)o.push([-d.w/2-g,0],[d.w/2+g,0])}
@@ -347,15 +350,15 @@ function render(){
   }
   for(const p of g.pillars)el('rect',{x:p[0]-p[2]/2,y:p[1]-p[2]/2,width:p[2],height:p[2],fill:'#2b2b28'},svg);
   for(const it of room.items){
-    const d=DEF[it.t],isBad=!printMode&&bad.has(it.id),sel=it.id===selId;
+    const d=D(it),isBad=!printMode&&bad.has(it.id),sel=it.id===selId,P=pad+(d.extra||0);
     const G=el('g',{transform:'translate('+it.x+' '+it.y+') rotate('+it.rot+')','data-id':it.id,style:'cursor:grab'},svg);
     const edge=sel?'#4D5E66':(isBad?'#A3372D':'#666841'),sw=sel?.4:.2;
     if(d.seats){
       const fa={fill:isBad?'rgba(163,55,45,.13)':'rgba(102,104,65,.07)',stroke:isBad?'#A3372D':'#9a9c7c','stroke-width':.12,'stroke-dasharray':'.6 .45'};
       if(printMode){}
-      else if(d.shape==='c')el('circle',Object.assign({r:d.w/2+pad},fa),G);
-      else el('rect',Object.assign({x:-d.w/2-pad,y:-d.h/2-pad,width:d.w+2*pad,height:d.h+2*pad,rx:.4},fa),G);
-      for(const c of chairs(d))el('circle',{cx:c[0],cy:c[1],r:.65,fill:'#fff',stroke:isBad?'#A3372D':'#8d8f6e','stroke-width':.1},G);
+      else if(d.shape==='c')el('circle',Object.assign({r:d.w/2+P},fa),G);
+      else el('rect',Object.assign({x:-d.w/2-P,y:-d.h/2-P,width:d.w+2*P,height:d.h+2*P,rx:.4},fa),G);
+      for(const c of chairs(d))el('circle',{cx:c[0],cy:c[1],r:d.big?.9:.65,fill:'#fff',stroke:isBad?'#A3372D':'#8d8f6e','stroke-width':.1},G);
       const ba={fill:isBad?'#ecc9c4':'#D9DBC6',stroke:edge,'stroke-width':sw};
       if(d.shape==='c')el('circle',Object.assign({r:d.w/2},ba),G);
       else el('rect',Object.assign({x:-d.w/2,y:-d.h/2,width:d.w,height:d.h,rx:.2},ba),G);
@@ -367,9 +370,9 @@ function render(){
       if(!dark)el('text',{x:0,y:0,'text-anchor':'middle','dominant-baseline':'central','font-size':Math.min(1.2,d.h*.45,d.w/(d.name.replace(/ \d+x\d+$/,'').length*.58)),fill:isBad?'#A3372D':'#3a474d'},G).textContent=d.name.replace(/ \d+x\d+$/,'');
     }
   }
-  const tables=room.items.filter(i=>DEF[i.t].seats);
+  const tables=room.items.filter(i=>D(i).seats);
   $('sT').textContent=tables.length;
-  $('sS').textContent=tables.reduce((s,i)=>s+DEF[i.t].seats,0);
+  $('sS').textContent=tables.reduce((s,i)=>s+D(i).seats,0);
   $('sP').textContent=bad.size;$('sP').className='v'+(bad.size?' bad':'');
   const sx=$('sX');
   sx.textContent=!room.items.length?'Empty':(bad.size?'Does not fit yet':'Fits');
@@ -377,15 +380,16 @@ function render(){
   const box=$('issues');
   if(bad.size){
     const lines=[];
-    for(const [id,why] of bad){const it=room.items.find(i=>i.id===id);lines.push(DEF[it.t].name+' '+[...why].join(', '))}
+    for(const [id,why] of bad){const it=room.items.find(i=>i.id===id);lines.push(D(it).name+' '+[...why].join(', '))}
     box.hidden=false;box.textContent='';
     lines.slice(0,6).forEach(t=>{const p=document.createElement('div');p.textContent=t;box.appendChild(p)});
     if(lines.length>6){const p=document.createElement('div');p.textContent='and '+(lines.length-6)+' more';box.appendChild(p)}
   }else box.hidden=true;
   const s=room.items.find(i=>i.id===selId);
-  $('selname').textContent=s?DEF[s.t].name:'nothing';
+  $('selname').textContent=s?D(s).name:'nothing';
+  $('flip').disabled=!(s&&FLIP[s.t]);
   ['rl','rr','r90','copy','rm'].forEach(id=>$(id).disabled=!s);
-  if(s&&DEF[s.t].shape==='c'){['rl','rr','r90'].forEach(id=>$(id).disabled=true)}
+  if(s&&D(s).shape==='c'){['rl','rr','r90'].forEach(id=>$(id).disabled=true)}
 }
 function sync(){
   const room=cur(),sel=$('room');
@@ -409,11 +413,11 @@ function add(t){
 function selected(){return cur().items.find(i=>i.id===selId)}
 function rotate(a){const s=selected();if(!s)return;s.rot=((s.rot+a)%360+360)%360;save();render()}
 function removeSel(){const r=cur();r.items=r.items.filter(i=>i.id!==selId);selId=null;save();render()}
-function copySel(){const s=selected();if(!s)return;const r=cur(),g=geo(r),it={id:r.n++,t:s.t,x:clamp(s.x+2,0,g.w),y:clamp(s.y+2,0,g.h),rot:s.rot};r.items.push(it);selId=it.id;save();render()}
+function copySel(){const s=selected();if(!s)return;const r=cur(),g=geo(r),it={id:r.n++,t:s.t,x:clamp(s.x+2,0,g.w),y:clamp(s.y+2,0,g.h),rot:s.rot};if(s.flip)it.flip=true;r.items.push(it);selId=it.id;save();render()}
 
 [['r60','r72','b6','b8','t2','s36','s2','s3','ct'],['bar','pbar','stage','dance','dj','pod','pil']].forEach((list,n)=>{
   const host=$(n?'obsBtns':'tblBtns');
-  list.forEach(t=>{const b=document.createElement('button');b.textContent=DEF[t].name+(DEF[t].seats?' ('+DEF[t].seats+')':'');b.onclick=()=>add(t);host.appendChild(b)});
+  list.forEach(t=>{const b=document.createElement('button');b.textContent=(DEF[t].btn||DEF[t].name)+(DEF[t].seats?' ('+DEF[t].seats+')':'');b.onclick=()=>add(t);host.appendChild(b)});
 });
 $('room').onchange=e=>open(e.target.value);
 $('name').onchange=e=>{const v=e.target.value.trim();if(v){cur().name=v;save()}sync()};
@@ -433,6 +437,7 @@ $('rh').onchange=e=>{cur().h=clamp(+e.target.value||30,8,300);fit();sync();rende
 $('clear').onchange=e=>{cur().clear=clamp(+e.target.value||36,18,60);sync();render();save()};
 $('zin').onclick=()=>zoom(.75);$('zout').onclick=()=>zoom(1.33);$('zfit').onclick=()=>{fit();render()};
 $('rl').onclick=()=>rotate(-15);$('rr').onclick=()=>rotate(15);$('r90').onclick=()=>rotate(90);
+$('flip').onclick=()=>{const s=selected();if(!s||!FLIP[s.t])return;if(s.flip)delete s.flip;else s.flip=true;save();render()};
 function doPrint(){
   const room=cur(),g=geo(room),keepVb=vb.slice(),keepSel=selId;
   printMode=true;selId=null;fit([-5,-4,g.w+10,g.h+11]);render();
@@ -443,13 +448,13 @@ function doPrint(){
   add('h2','',room.name);
   add('div','meta','Printed '+new Date().toLocaleDateString()+' \u00b7 Chair clearance '+room.clear+' in');
   sheet.appendChild(copy);
-  const tally=f=>{const m=new Map();room.items.filter(f).forEach(i=>m.set(DEF[i.t].name,(m.get(DEF[i.t].name)||0)+1));return [...m].map(([n,c])=>c+' \u00d7 '+n).join(', ')};
-  const tables=room.items.filter(i=>DEF[i.t].seats),seats=tables.reduce((s,i)=>s+DEF[i.t].seats,0);
+  const tally=f=>{const m=new Map();room.items.filter(f).forEach(i=>m.set(D(i).name,(m.get(D(i).name)||0)+1));return [...m].map(([n,c])=>c+' \u00d7 '+n).join(', ')};
+  const tables=room.items.filter(i=>D(i).seats),seats=tables.reduce((s,i)=>s+D(i).seats,0);
   const box=add('div','counts','');
   const line=t=>{const d=document.createElement('div');d.textContent=t;box.appendChild(d)};
   line('Tables: '+tables.length+' \u00b7 Seats: '+seats);
-  if(tables.length)line(tally(i=>DEF[i.t].seats));
-  const other=tally(i=>!DEF[i.t].seats);if(other)line('Also: '+other);
+  if(tables.length)line(tally(i=>D(i).seats));
+  const other=tally(i=>!D(i).seats);if(other)line('Also: '+other);
   window.print();
 }
 $('print').onclick=doPrint;
